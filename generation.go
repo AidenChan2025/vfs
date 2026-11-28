@@ -79,7 +79,11 @@ func (v *Volume) cut() *generation {
 	g := &generation{v: v, seq: v.applied, over: v.over, gone: v.gone, next: v.next, root: v.root, ns: v.ns}
 	v.over, v.gone, v.goneSet, v.logged = newOverlay(), nil, map[InodeID]struct{}{}, 0
 	for _, f := range v.dirtyFiles {
-		fz := &layer{dirty: f.lv.dirty, dirtyN: f.lv.dirtyN, limit: f.lv.limit, void: f.lv.void, voidRask: f.lv.voidRask.Clone()}
+		var voidRask *RaskRunIndex
+		if f.lv.voidRask != nil {
+			voidRask = f.lv.voidRask.Clone()
+		}
+		fz := &layer{dirty: f.lv.dirty, dirtyN: f.lv.dirtyN, limit: f.lv.limit, void: f.lv.void, voidRask: voidRask}
 		g.snaps = append(g.snaps, &snap{f: f, ino: f.ino, inline: f.inline, ext: f.ext, size: f.size, mtime: f.mtime, ctime: f.ctime, fz: fz})
 		g.bytes += fz.dirtyN
 		f.fz = fz
