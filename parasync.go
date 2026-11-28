@@ -281,12 +281,12 @@ func RestoreDelta(ctx context.Context, src, dst backend.Backend, c Cipher, opts 
 			bytesTransferred.Add(int64(len(data)))
 			return nil
 		case errors.Is(err, backend.ErrConflict):
-			sz, serr := dstCount.Stat(wctx, pk)
-			if serr != nil {
-				return fmt.Errorf("vfs: stat conflicting destination pack %s: %w", pk, serr)
+			existing, _, gerr := dstCount.Get(wctx, pk, int64(len(data)))
+			if gerr != nil {
+				return fmt.Errorf("vfs: read conflicting destination pack %s: %w", pk, gerr)
 			}
-			if sz != int64(len(data)) {
-				return fmt.Errorf("%w: destination pack %s conflict has size %d, expected %d", ErrCorrupt, pk, sz, len(data))
+			if !bytes.Equal(existing, data) {
+				return fmt.Errorf("%w: destination pack %s differs from source", ErrCorrupt, pk)
 			}
 			return nil
 		default:
@@ -1164,6 +1164,13 @@ func recoverDestinationGCPack(
 		gcRecoveredPacks.Add(1)
 		return nil
 	case errors.Is(err, backend.ErrConflict):
+		existing, _, gerr := dstTransferCount.Get(ctx, pk, int64(len(data)))
+		if gerr != nil {
+			return fmt.Errorf("vfs: read conflicting destination pack %s: %w", pk, gerr)
+		}
+		if !bytes.Equal(existing, data) {
+			return fmt.Errorf("%w: destination pack %s differs from source", ErrCorrupt, pk)
+		}
 		return nil
 	default:
 		return fmt.Errorf("vfs: recover destination pack %s: %w", pk, err)
